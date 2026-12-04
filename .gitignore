@@ -1,9 +1,10 @@
-__pycache__/
-*.pyc
+
 *.db
 *.db-*
-outbox_*.jsonl
-gateway_state.json*
+*.pyc
+.env
 .venv/
 .vscode/
-.env
+__pycache__/
+gateway_state.json*
+outbox_*.jsonl
