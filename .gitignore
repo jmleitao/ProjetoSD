@@ -6,3 +6,4 @@ outbox_*.jsonl
 gateway_state.json*
 .venv/
 .vscode/
+.env
