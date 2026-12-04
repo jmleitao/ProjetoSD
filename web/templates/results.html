@@ -1,7 +1,13 @@
 {% extends "base.html" %}
 {% block title %}{{ q }} - Googol{% endblock %}
 {% block content %}
-{# Joao: a caixa da analise (LLM) entra aqui, a seguir ao bloco do GitHub #}
+{% if result.results %}
+<section class="card analysis" id="analysis" data-query="{{ q }}" data-page="{{ result.page }}">
+  <h2>Análise</h2>
+  <p id="analysis-text" class="muted">A gerar análise...</p>
+</section>
+{% endif %}
+
 <section class="card github" data-query="{{ q }}">
   {% if request.session.get('github_login') %}
     <button id="gh-index" type="button">Indexar 5 ficheiros do GitHub com "{{ q }}"</button>
