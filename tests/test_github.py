@@ -73,6 +73,12 @@ class GithubClientTest(unittest.TestCase):
         self.assertEqual(len(files), 5)                    # nunca mais de 5, mesmo que a API devolva mais
         self.assertEqual(files[0], GithubFile("o/r", "src/f0.py", "https://github.com/o/r/blob/main/src/f0.py"))
 
+    def test_raw_url(self):
+        f = GithubFile("o/r", "src/a b.py", "https://github.com/o/r/blob/abc123/src/a%20b.py")
+        self.assertEqual(f.raw_url, "https://raw.githubusercontent.com/o/r/abc123/src/a%20b.py")
+        for odd in ("https://exemplo.pt/x", "https://github.com/o/r/tree/main/x", "https://github.com/o"):
+            self.assertEqual(GithubFile("o/r", "x", odd).raw_url, odd)    # nao reconhecido: fica igual
+
     def test_status_codes_map_to_errors(self):
         for status, exc in ((401, GithubAuthError), (403, GithubError), (429, GithubError),
                             (422, GithubError), (500, GithubError)):
@@ -190,7 +196,8 @@ class OAuthRoutesTest(unittest.TestCase):
         self.assertEqual(r.json()["indexed"], 5)
         self.assertEqual(self.gh.searched, [("tok-C", "uc pt")])
         self.assertEqual(len(self.gw.indexed), 5)
-        self.assertTrue(all(u.startswith("https://github.com/") for u in self.gw.indexed))
+        self.assertTrue(all(u.startswith("https://raw.githubusercontent.com/o/r/") for u in self.gw.indexed))
+        self.assertEqual(r.json()["files"][0]["url"], "https://github.com/o/r/blob/main/f0.py")
 
     def test_api_expired_token_forces_new_login(self):
         self._login()

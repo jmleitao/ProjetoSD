@@ -30,4 +30,19 @@ class GithubFile:
     """Um ficheiro de codigo devolvido por GET /search/code do GitHub."""
     repo: str               # "dono/repositorio"
     path: str               # caminho dentro do repositorio
-    html_url: str           # URL da pagina do ficheiro (e este que vai para a fila de indexacao)
+    html_url: str           # pagina do ficheiro no GitHub (para o utilizador abrir)
+
+    @property
+    def raw_url(self) -> str:
+        """URL do conteudo em bruto (texto simples): e este que vai para a fila de indexacao.
+
+        github.com/<dono>/<repo>/blob/<ref>/<caminho>  ->  raw.githubusercontent.com/<dono>/<repo>/<ref>/<caminho>
+        O professor aconselhou o raw: o Downloader le so o texto do ficheiro, sem o menu do site.
+        """
+        prefix = "https://github.com/"
+        if not self.html_url.startswith(prefix):
+            return self.html_url
+        parts = self.html_url[len(prefix):].split("/", 3)      # dono, repo, "blob", "<ref>/<caminho>"
+        if len(parts) != 4 or parts[2] != "blob":
+            return self.html_url
+        return f"https://raw.githubusercontent.com/{parts[0]}/{parts[1]}/{parts[3]}"
