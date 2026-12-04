@@ -13,7 +13,7 @@ O Googol é composto por quatro programas que comunicam por gRPC. Os serviços G
 - Quando o Client faz uma pesquisa, a Gateway escolhe um Barrel ativo e reencaminha-lhe o pedido. Caso esse Barrel falhe, tenta outro.
 
 | Programa | Ficheiros | Função |
-| --- | --- | --- |
+
 | Gateway | `gateway.py`, `url_queue.py` | Comunica com os Barrels e guarda a fila de URLs, as contagens de pesquisas e a lista de Barrels; não guarda o índice |
 | Barrel | `barrel.py`, `barrel_store.py` | Armazena o índice (palavras e páginas que as contêm), persistido em SQLite |
 | Downloader | `downloader.py`, `parser.py`, `multicast.py` | Obtém e analisa as páginas web (requests e BeautifulSoup) e envia-as aos Barrels |
@@ -46,7 +46,6 @@ Não é necessária ordenação total: acrescentar a conjuntos é comutativo e i
 A Gateway cria um stub para o endereço que cada Barrel comunica em `registerBarrel`. Cada pesquisa percorre os Barrels em *round-robin*: se um responde com `RpcError`, é removido e o pedido repete-se no seguinte; sem Barrels, devolve `UNAVAILABLE`. Pagina os resultados de 10 em 10 e conta as pesquisas. Não usámos *callbacks* tipo RMI: as estatísticas (10 pesquisas mais comuns, Barrels ativos com o tamanho do índice, tempo médio por Barrel em décimas de segundo) seguem em *streaming* servidor→cliente, só quando mudam.
 
 **Failover.**
-
 - *Barrel:* regista-se de 5 em 5 s (a Gateway ignora repetições), por isso volta sozinho se tiver sido removido.
 - *Downloader:* o URL não confirmado volta à fila ao fim de 60 s; falhas da Gateway levam a novas tentativas.
 - *Gateway:* o estado (fila, Barrels, contagens) é guardado em `gateway_state.json` e recuperado no arranque.
@@ -55,14 +54,14 @@ A Gateway cria um stub para o endereço que cada Barrel comunica em `registerBar
 ## 4. Distribuição de tarefas
 
 | Elemento | Responsabilidades |
-| --- | --- |
+
 | João Leitão | Downloaders, parser, multicast fiável, Barrel e armazenamento, fila de URLs |
 | Dinis Maia | Gateway, Client, estatísticas, failover da Gateway, `config.properties`, base do `googol.proto` |
 
 ## 5. Testes
 
 | Teste | Resultado |
-| --- | --- |
+
 | Indexar URL introduzido no client | Pass |
 | Consultar páginas com ligação para um URL | Pass |
 | Estatísticas atualizam no client | Pass |
@@ -70,3 +69,4 @@ A Gateway cria um stub para o endereço que cada Barrel comunica em `registerBar
 | Ao fechar um Barrel, a pesquisa continua no outro | Pass |
 | Durante indexação Barrel está em baixo, ao voltar iguala ao outro | Pass |
 | Ao reiniciar Gateway recupera estado e Client continua a funcionar | Pass |
+

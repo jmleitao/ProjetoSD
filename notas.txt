@@ -33,6 +33,10 @@ gen_proto.py
 
 Multicast.py
 """Multicast fiável sobre RPC (gRPC) - lado do emissor (Downloader).
+test_multicast.py
+"""Testes da lógica de multicast com Barrels falsos (sem gRPC, sem rede).  python -m unittest"""
+test_barrel.py
+"""Testes do armazenamento do Barrel (SQLite real, sem gRPC).  python -m unittest"""
 
 Algoritmo (multicast fiável iniciado pelo emissor, com ACK positivo):
  1. Cada mensagem recebe um msg_id único "<downloader>:<seq>".
@@ -72,8 +76,3 @@ url_queue.py
 
 parser.py
 """Obtenção e análise de páginas Web (requests + BeautifulSoup)."""
-
-test_multicast.py
-"""Testes da lógica de multicast com Barrels falsos (sem gRPC, sem rede).  python -m unittest"""
-test_barrel.py
-"""Testes do armazenamento do Barrel (SQLite real, sem gRPC).  python -m unittest"""
