@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Googol{% endblock %}</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="/">Googol</a>
+    <form class="searchbar" action="/search" method="get">
+      <input type="search" name="q" value="{{ q or '' }}" placeholder="Pesquisar..." aria-label="Pesquisar">
+      <button type="submit">Pesquisar</button>
+    </form>
+    <nav>{% block nav %}{# Dinis: link para /stats; Joao: login/logout do GitHub #}{% endblock %}</nav>
+  </header>
+  <main>{% block content %}{% endblock %}</main>
+</body>
+</html>

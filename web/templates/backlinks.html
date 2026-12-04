@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Ligações para {{ url }}{% endblock %}
+{% block content %}
+<h2>Páginas com ligação para</h2>
+<p class="url">{{ url }}</p>
+{% if urls %}
+  <ul class="plain">
+  {% for u in urls %}<li><a href="{{ u }}" target="_blank" rel="noopener">{{ u }}</a></li>{% endfor %}
+  </ul>
+{% else %}
+  <p class="muted">Nenhuma ligação conhecida.</p>
+{% endif %}
+<p><a href="javascript:history.back()">&larr; Voltar</a></p>
+{% endblock %}

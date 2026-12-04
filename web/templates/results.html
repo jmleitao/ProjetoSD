@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}{{ q }} - Googol{% endblock %}
+{% block content %}
+{# Joao: bloco da analise (AJAX) e botao "Indexar do GitHub" vao aqui #}
+{% block extras %}{% endblock %}
+
+{% if not result.results %}
+  <p class="muted">Sem resultados para <strong>{{ q }}</strong>
+    {% if result.page > 0 %}nesta página{% endif %}.</p>
+{% endif %}
+
+<ol class="results" start="{{ result.page * 10 + 1 }}">
+{% for r in result.results %}
+  <li>
+    <a class="title" href="{{ r.url }}" target="_blank" rel="noopener">{{ r.title or r.url }}</a>
+    <div class="url">{{ r.url }}</div>
+    <p class="cite">{{ r.citation }}</p>
+    <div class="meta">
+      {{ r.backlinks }} ligações recebidas ·
+      <a href="/backlinks?url={{ r.url | urlencode }}">ver páginas que ligam aqui</a>
+    </div>
+  </li>
+{% endfor %}
+</ol>
+
+<nav class="pager">
+  {% if result.page > 0 %}
+    <a href="/search?q={{ q | urlencode }}&page={{ result.page - 1 }}">&larr; Anterior</a>
+  {% endif %}
+  <span>Página {{ result.page + 1 }}</span>
+  {% if result.has_more %}
+    <a href="/search?q={{ q | urlencode }}&page={{ result.page + 1 }}">Seguinte &rarr;</a>
+  {% endif %}
+</nav>
+{% endblock %}

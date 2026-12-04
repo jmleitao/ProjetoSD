@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Erro - Googol{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Serviço indisponível</h2>
+  <p class="err">{{ message }}</p>
+  <p class="muted">Verifique se a Gateway e pelo menos um Barrel estão a correr.</p>
+  <p><a href="/">Voltar ao início</a></p>
+</section>
+{% endblock %}
