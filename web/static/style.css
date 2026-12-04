@@ -3,7 +3,9 @@
 body { margin:0; font:16px/1.5 system-ui, sans-serif; color:var(--fg); background:var(--bg); }
 .top { display:flex; align-items:center; gap:1rem; padding:.75rem 1.25rem; border-bottom:1px solid var(--line); flex-wrap:wrap; }
 .logo { font-size:1.5rem; font-weight:700; color:var(--fg); text-decoration:none; }
-.searchbar { flex:1; display:flex; gap:.5rem; min-width:220px; }
+.searchbar { flex:1; display:flex; gap:.5rem; min-width:0; }
+.top nav { display:flex; align-items:center; gap:1rem; white-space:nowrap; flex-shrink:0; }
+.top nav a { color:var(--link); }
 input[type=search], input[type=url] { flex:1; padding:.55rem .8rem; border:1px solid var(--line); border-radius:999px; font:inherit; }
 button { padding:.55rem 1rem; border:0; border-radius:999px; background:#1a73e8; color:#fff; font:inherit; cursor:pointer; }
 button:hover { background:#1558b0; }

@@ -9,10 +9,12 @@
 <body>
   <header class="top">
     <a class="logo" href="/">Googol</a>
+    {% block topsearch %}
     <form class="searchbar" action="/search" method="get">
       <input type="search" name="q" value="{{ q or '' }}" placeholder="Pesquisar..." aria-label="Pesquisar">
       <button type="submit">Pesquisar</button>
     </form>
+    {% endblock %}
     <nav>{% block nav %}{# Dinis: link para /stats #}{% endblock %}
       {% if request.session.get('github_login') %}
         <span class="muted">GitHub: {{ request.session.get('github_login') }}</span>
