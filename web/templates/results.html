@@ -1,8 +1,17 @@
 {% extends "base.html" %}
 {% block title %}{{ q }} - Googol{% endblock %}
 {% block content %}
-{# Joao: bloco da analise (AJAX) e botao "Indexar do GitHub" vao aqui #}
-{% block extras %}{% endblock %}
+{# Joao: a caixa da analise (LLM) entra aqui, a seguir ao bloco do GitHub #}
+<section class="card github" data-query="{{ q }}">
+  {% if request.session.get('github_login') %}
+    <button id="gh-index" type="button">Indexar 5 ficheiros do GitHub com "{{ q }}"</button>
+  {% else %}
+    <a href="/auth/login?next={{ request.url.path | urlencode }}%3Fq%3D{{ q | urlencode }}">Entrar com GitHub</a>
+    para indexar ficheiros do GitHub com estes termos.
+  {% endif %}
+  <div id="gh-status" class="muted" role="status"></div>
+  <ul id="gh-files" class="plain"></ul>
+</section>
 
 {% if not result.results %}
   <p class="muted">Sem resultados para <strong>{{ q }}</strong>
@@ -32,4 +41,5 @@
     <a href="/search?q={{ q | urlencode }}&page={{ result.page + 1 }}">Seguinte &rarr;</a>
   {% endif %}
 </nav>
+<script src="/static/results.js"></script>
 {% endblock %}

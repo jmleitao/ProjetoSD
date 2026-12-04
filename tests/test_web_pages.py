@@ -103,3 +103,21 @@ class WebPagesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EnvFileTest(unittest.TestCase):
+    def test_load_env(self):
+        import os, tempfile
+        from pathlib import Path
+        from web.env import load_env
+        f = Path(tempfile.mkdtemp()) / ".env"
+        f.write_text('# comentario\nTESTE_A=1\nTESTE_B = "dois"\n\nTESTE_C=ja_definida\n', encoding="utf-8")
+        os.environ["TESTE_C"] = "do_ambiente"
+        try:
+            self.assertEqual(load_env(f), 2)
+            self.assertEqual((os.environ["TESTE_A"], os.environ["TESTE_B"]), ("1", "dois"))
+            self.assertEqual(os.environ["TESTE_C"], "do_ambiente")   # o ambiente tem prioridade
+            self.assertEqual(load_env(f.parent / "nao_existe"), 0)
+        finally:
+            for k in ("TESTE_A", "TESTE_B", "TESTE_C"):
+                os.environ.pop(k, None)

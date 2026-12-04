@@ -23,3 +23,11 @@ class SearchPage:
     page: int               # 0, 1, 2, ...
     results: List[SearchResult] = field(default_factory=list)
     has_more: bool = False  # existe uma pagina seguinte?
+
+
+@dataclass(frozen=True)
+class GithubFile:
+    """Um ficheiro de codigo devolvido por GET /search/code do GitHub."""
+    repo: str               # "dono/repositorio"
+    path: str               # caminho dentro do repositorio
+    html_url: str           # URL da pagina do ficheiro (e este que vai para a fila de indexacao)

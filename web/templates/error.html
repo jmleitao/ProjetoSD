@@ -4,7 +4,7 @@
 <section class="card">
   <h2>Serviço indisponível</h2>
   <p class="err">{{ message }}</p>
-  <p class="muted">Verifique se a Gateway e pelo menos um Barrel estão a correr.</p>
+  {% if hint %}<p class="muted">{{ hint }}</p>{% endif %}
   <p><a href="/">Voltar ao início</a></p>
 </section>
 {% endblock %}
