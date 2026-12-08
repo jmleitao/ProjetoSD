@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Estatísticas - Googol{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Estatísticas do sistema</h2>
+  <p id="stats-status" class="muted" role="status">A ligar...</p>
+</section>
+
+<section class="card">
+  <h2>10 pesquisas mais comuns</h2>
+  <ol id="top-searches"></ol>
+  <p id="no-searches" class="muted">Ainda não há pesquisas.</p>
+</section>
+
+<section class="card">
+  <h2>Barrels ativos</h2>
+  <table class="stats">
+    <thead>
+      <tr><th>Barrel</th><th>Tamanho do índice (palavras)</th><th>Tempo médio de resposta (décimas de segundo)</th></tr>
+    </thead>
+    <tbody id="barrels"></tbody>
+  </table>
+</section>
+<script src="/static/stats.js"></script>
+{% endblock %}
