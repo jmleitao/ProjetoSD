@@ -15,7 +15,7 @@
       <button type="submit">Pesquisar</button>
     </form>
     {% endblock %}
-    <nav>{% block nav %}{# Dinis: link para /stats #}{% endblock %}
+    <nav>{% block nav %}<a href="/stats">Estatísticas</a>{% endblock %}
       {% if request.session.get('github_login') %}
         <span class="muted">GitHub: {{ request.session.get('github_login') }}</span>
         <a href="/auth/logout">Sair</a>
