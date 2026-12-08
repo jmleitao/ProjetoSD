@@ -17,7 +17,7 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
-from web import routes_api, routes_auth, routes_pages
+from web import routes_api, routes_auth, routes_pages, routes_stats
 from web.env import load_env
 from web.services.gateway import GatewayUnavailable
 from web.services.github import GithubNotConfigured
@@ -34,7 +34,7 @@ app.add_middleware(SessionMiddleware, secret_key=os.environ.get("SESSION_SECRET"
 app.include_router(routes_pages.router)
 app.include_router(routes_auth.router)
 app.include_router(routes_api.router)
-# Dinis: app.include_router(routes_stats.router)      (pagina /stats + WebSocket /ws/stats)
+app.include_router(routes_stats.router)     # pagina /stats + WebSocket /ws/stats
 
 
 @app.exception_handler(GatewayUnavailable)
