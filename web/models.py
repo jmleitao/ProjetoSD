@@ -9,7 +9,7 @@ from typing import List
 
 @dataclass(frozen=True)
 class SearchResult:
-    """Uma pagina devolvida pela pesquisa."""
+    """Uma página devolvida pela pesquisa."""
     title: str
     url: str
     citation: str
@@ -18,26 +18,25 @@ class SearchResult:
 
 @dataclass
 class SearchPage:
-    """Uma pagina (10 resultados) de uma pesquisa."""
+    """Uma página (10 resultados) de uma pesquisa."""
     terms: str              # termos tal como o utilizador os escreveu
     page: int               # 0, 1, 2, ...
     results: List[SearchResult] = field(default_factory=list)
-    has_more: bool = False  # existe uma pagina seguinte?
+    has_more: bool = False  # existe uma página seguinte?
 
 
 @dataclass(frozen=True)
 class GithubFile:
-    """Um ficheiro de codigo devolvido por GET /search/code do GitHub."""
+    """Um ficheiro de código devolvido por GET /search/code do GitHub."""
     repo: str               # "dono/repositorio"
     path: str               # caminho dentro do repositorio
-    html_url: str           # pagina do ficheiro no GitHub (para o utilizador abrir)
+    html_url: str           # página do ficheiro no GitHub (para o utilizador abrir)
 
     @property
     def raw_url(self) -> str:
-        """URL do conteudo em bruto (texto simples): e este que vai para a fila de indexacao.
+        """URL do conteúdo em bruto (texto simples): é este que vai para a fila de indexação.
 
         github.com/<dono>/<repo>/blob/<ref>/<caminho>  ->  raw.githubusercontent.com/<dono>/<repo>/<ref>/<caminho>
-        O professor aconselhou o raw: o Downloader le so o texto do ficheiro, sem o menu do site.
         """
         prefix = "https://github.com/"
         if not self.html_url.startswith(prefix):

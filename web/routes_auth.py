@@ -1,6 +1,6 @@
 """Controllers do login com GitHub (OAuth 2.0, authorization code flow).
 
-Estado na sessao (cookie assinado pelo SessionMiddleware): oauth_state (so durante o login),
+Estado na sessão (cookie assinado pelo SessionMiddleware): oauth_state (só durante o login),
 github_token e github_login (depois de autenticado). O token nunca vai para o browser em claro
 nem para o HTML.
 """
@@ -20,7 +20,7 @@ def login(request: Request, next: str = "/", github: GithubClient = Depends(get_
     """Passo 1: gera o `state` anti-CSRF e envia o browser para o GitHub."""
     state = secrets.token_urlsafe(24)
     request.session["oauth_state"] = state
-    # so caminhos locais: evita "open redirect" para outro site
+    #só caminhos locais: evita "open redirect" para outro site
     request.session["oauth_next"] = next if next.startswith("/") and not next.startswith("//") else "/"
     return RedirectResponse(github.authorize_url(state), status_code=302)
 
@@ -28,13 +28,13 @@ def login(request: Request, next: str = "/", github: GithubClient = Depends(get_
 @router.get("/callback")
 def callback(request: Request, code: str = "", state: str = "", error: str = "",
              github: GithubClient = Depends(get_github)):
-    """Passos 2-3: valida o `state`, troca o `code` pelo token e guarda-o na sessao."""
+    """Passos 2-3: valida o `state`, troca o `code` pelo token e guarda-o na sessão."""
     expected = request.session.pop("oauth_state", None)
     destination = request.session.pop("oauth_next", "/")
-    if error:      # ex.: access_denied, se o utilizador recusou
+    if error:      #ex.: access_denied, se o utilizador recusou
         return render(request, "error.html", {"message": f"O GitHub recusou o login: {error}"}, 400)
     if not expected or not secrets.compare_digest(state, expected) or not code:
-        return render(request, "error.html", {"message": "Pedido de login invalido (state incorreto)."}, 400)
+        return render(request, "error.html", {"message": "Pedido de login inválido (state incorreto)."}, 400)
     try:
         token = github.exchange_code(code)
         login_name = github.user_login(token)

@@ -1,6 +1,6 @@
-"""Endpoints JSON chamados por AJAX (fetch) a partir das paginas de resultados.
+"""Endpoints JSON chamados por AJAX (fetch) a partir das páginas de resultados.
 
-Respondem sempre com JSON, para o JavaScript os mostrar sem recarregar a pagina.
+Respondem sempre com JSON, para o JavaScript os mostrar sem recarregar a página.
 """
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import JSONResponse
@@ -19,8 +19,8 @@ def github_index(request: Request, q: str = Form(...),
     """Indexa os URLs de 5 ficheiros do GitHub que contenham os termos `q`.
 
     Precisa de login (token OAuth na sessao). Cada URL vai para a fila da Gateway com
-    prioridade, como se o utilizador o tivesse indexado a mao. Enviamos o URL "raw" de cada
-    ficheiro (so o texto), e nao a pagina do GitHub.
+    prioridade, como se o utilizador o tivesse indexado à mão. Enviamos o URL "raw" de cada
+    ficheiro (só o texto), e não a página do GitHub.
     """
     token = request.session.get("github_token")
     if not token:
@@ -28,12 +28,12 @@ def github_index(request: Request, q: str = Form(...),
     try:
         files = github.search_code(token, q.strip())
     except GithubAuthError as e:
-        request.session.pop("github_token", None)       # token invalido: obriga a novo login
+        request.session.pop("github_token", None)       # token inválido: obriga a novo login
         return JSONResponse({"error": str(e), "login_url": "/auth/login"}, 401)
     except GithubError as e:
         return JSONResponse({"error": str(e)}, 502)
     for f in files:
-        gateway.index_url(f.raw_url)      # conteudo em bruto: texto simples, sem o menu do site
+        gateway.index_url(f.raw_url)      # conteúdo em bruto: texto simples, sem o menu do site
     return {"indexed": len(files),
             "files": [{"repo": f.repo, "path": f.path, "url": f.html_url, "indexed_url": f.raw_url}
                        for f in files]}
@@ -42,10 +42,10 @@ def github_index(request: Request, q: str = Form(...),
 @router.post("/analysis")
 def analysis(q: str = Form(...), page: int = Form(0),
              gateway: GatewayService = Depends(get_gateway), llm: LlmClient = Depends(get_llm)):
-    """Analise textual (LLM) dos resultados da pesquisa `q`, pagina `page`.
+    """Análise textual (LLM) dos resultados da pesquisa `q`, página `page`.
 
-    O servidor volta a pedir os resultados a Gateway (nao aceita citacoes vindas do browser) e
-    pede ao modelo uma analise com base nelas. E chamada por AJAX depois da pagina carregar,
+    O servidor volta a pedir os resultados à Gateway (não aceita citações vindas do browser) e
+    pede ao modelo uma análise com base nelas. E chamada por AJAX depois da página carregar,
     porque o modelo pode demorar segundos.
     """
     result = gateway.search(q.strip(), max(page, 0))

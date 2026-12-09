@@ -7,8 +7,8 @@ Fluxo "authorization code" (https://docs.github.com/en/apps/oauth-apps/building-
   3. exchange_code(code)    -> POST github.com/login/oauth/access_token troca o code por um token
   4. search_code(token, q)  -> GET api.github.com/search/code com "Authorization: Bearer <token>"
 
-O `state` (aleatorio, guardado na sessao) protege contra CSRF. O client_secret nunca sai
-do servidor. Configuracao por variaveis de ambiente (ver github_from_env).
+O `state` (aleatório, guardado na sessao) protege contra CSRF. O client_secret nunca sai
+do servidor. Configuração por variáveis de ambiente (ver github_from_env).
 """
 import os
 from typing import List
@@ -22,7 +22,7 @@ AUTHORIZE_URL = "https://github.com/login/oauth/authorize"
 TOKEN_URL = "https://github.com/login/oauth/access_token"
 API_URL = "https://api.github.com"
 API_VERSION = "2022-11-28"
-FILES_TO_INDEX = 5            # o enunciado pede 5 ficheiros
+FILES_TO_INDEX = 5            
 
 
 class GithubError(Exception):
@@ -30,7 +30,7 @@ class GithubError(Exception):
 
 
 class GithubAuthError(GithubError):
-    """Token ausente/invalido/expirado, ou o login OAuth falhou: o utilizador tem de voltar a entrar."""
+    """Token ausente/inválido/expirado, ou o login OAuth falhou: o utilizador tem de voltar a entrar."""
 
 
 class GithubNotConfigured(GithubError):
@@ -47,7 +47,7 @@ class GithubClient:
 
     # --- OAuth 2.0 -------------------------------------------------------------------
     def authorize_url(self, state: str) -> str:
-        """Passo 1: URL para onde enviar o browser. Sem 'scope': basta para ler repositorios publicos."""
+        """Passo 1: URL para onde enviar o browser. Sem 'scope': basta para ler repositórios públicos."""
         query = urlencode({"client_id": self.client_id, "redirect_uri": self.redirect_uri,
                            "state": state})
         return f"{AUTHORIZE_URL}?{query}"
@@ -63,7 +63,7 @@ class GithubClient:
             raise GithubError(f"Falha a obter o token do GitHub: {e}") from e
         # Erros OAuth vem com HTTP 200 e {"error": "...", "error_description": "..."}
         if "error" in body or "access_token" not in body:
-            raise GithubAuthError(body.get("error_description") or body.get("error") or "resposta invalida")
+            raise GithubAuthError(body.get("error_description") or body.get("error") or "resposta inválida")
         return body["access_token"]
 
     # --- API REST ---------------------------------------------------------------------
@@ -76,11 +76,11 @@ class GithubClient:
         except httpx.HTTPError as e:
             raise GithubError(f"Falha a contactar o GitHub: {e}") from e
         if r.status_code == 401:
-            raise GithubAuthError("Token do GitHub invalido ou expirado.")
+            raise GithubAuthError("Token do GitHub inválido ou expirado.")
         if r.status_code in (403, 429):
             raise GithubError("Limite de pedidos do GitHub atingido; tente daqui a um minuto.")
         if r.status_code == 422:
-            raise GithubError("O GitHub rejeitou esta pesquisa (termos invalidos).")
+            raise GithubError("O GitHub rejeitou esta pesquisa (termos inválidos).")
         if r.status_code != 200:
             raise GithubError(f"O GitHub respondeu {r.status_code}.")
         return r.json()
@@ -97,7 +97,7 @@ class GithubClient:
 
 
 def github_from_env() -> GithubClient:
-    """Le GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET e (opcional) GITHUB_REDIRECT_URI."""
+    """Lê GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET e (opcional) GITHUB_REDIRECT_URI."""
     client_id = os.environ.get("GITHUB_CLIENT_ID")
     secret = os.environ.get("GITHUB_CLIENT_SECRET")
     if not client_id or not secret:
@@ -107,5 +107,5 @@ def github_from_env() -> GithubClient:
 
 
 def get_github() -> GithubClient:
-    """Dependencia do FastAPI; os testes substituem-na com dependency_overrides."""
+    """Dependência do FastAPI; os testes substituem-na com dependency_overrides."""
     return github_from_env()

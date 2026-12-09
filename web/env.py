@@ -1,7 +1,7 @@
 """Carrega as variaveis do ficheiro .env (na raiz do projeto), sem dependencias extra.
 
 Formato: uma linha CHAVE=valor (sem aspas; # comeca um comentario). Variaveis que ja
-existam no ambiente tem prioridade sobre o .env. O .env nunca vai para o Git (.gitignore).
+existam no ambiente tem prioridade sobre o .env.
 """
 import os
 from pathlib import Path
