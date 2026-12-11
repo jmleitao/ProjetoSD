@@ -10,7 +10,7 @@ Dinis Maia · João Leitão
 
 O relatório está em `RELATORIO.md` (Meta 2) e `RELATORIO_META1.md` (Meta 1).
 
-```
+```text
  Browser ──HTTP/WebSocket──▶ Servidor Web (FastAPI, :8080) ──gRPC──▶ Gateway (:8183) ──gRPC──▶ Barrels (:8184, :8185)
                                    │                                    ▲  fila de URLs                ▲
                                    ├──REST──▶ GitHub (OAuth 2.0)        │                              │ multicast fiável
@@ -20,29 +20,33 @@ O relatório está em `RELATORIO.md` (Meta 2) e `RELATORIO_META1.md` (Meta 1).
 ## 1. Requisitos
 
 - Python 3.12 ou superior e `pip`.
-- **Ollama** (só para a caixa "Análise"): https://ollama.com/download. Sem ele tudo o resto funciona.
+- **Ollama** (só para a caixa "Análise"): <https://ollama.com/download>. Sem ele tudo o resto funciona.
 - Uma conta GitHub (só para a indexação de ficheiros do GitHub, secção 5.2).
 
 ## 2. Instalação
 
 Na raiz do projeto (recomendado: ambiente virtual):
 
+```text
     python -m venv .venv
     .venv\Scripts\activate            (Windows)     source .venv/bin/activate   (Linux/macOS)
     python -m pip install -r requirements.txt
+```
 
 Os ficheiros gerados pelo gRPC (`googol/googol_pb2*.py`) já vêm no projeto. Só é preciso
 regenerá-los (`python gen_proto.py`) se o `googol/googol.proto` for alterado.
 
 ## 3. Arranque (um terminal por linha, todos na raiz do projeto)
 
-    python gateway.py
-    python barrel.py --port 8184 --name barrel1
-    python barrel.py --port 8185 --name barrel2 --peer 127.0.0.1:8184
-    python -m googol.downloader --id d1 --seed https://pt.wikipedia.org/wiki/Coimbra
-    python -m web.main
+  ```bash
+  python gateway.py
+  python barrel.py --port 8184 --name barrel1
+  python barrel.py --port 8185 --name barrel2 --peer 127.0.0.1:8184
+  python -m googol.downloader --id d1 --seed https://pt.wikipedia.org/wiki/Coimbra
+  python -m web.main
+  ```
 
-Abrir http://localhost:8080. A pesquisa só devolve resultados depois de o Downloader indexar
+Abrir <http://localhost:8080>. A pesquisa só devolve resultados depois de o Downloader indexar
 algumas páginas (cerca de 30 segundos). A consola da Meta 1 continua a funcionar: `python client.py`.
 
 - Mais Downloaders em paralelo: `python -m googol.downloader --id d2` (cada um com um `--id` diferente
@@ -55,7 +59,7 @@ algumas páginas (cerca de 30 segundos). A consola da Meta 1 continua a funciona
 ## 4. Servidor Web
 
 | Página | Função |
-|---|---|
+| --- | --- |
 | `/` | Pesquisar e indexar um URL |
 | `/search?q=...` | Resultados (10 por página, ordenados por ligações recebidas), análise do LLM, botão do GitHub |
 | `/backlinks?url=...` | Páginas com ligação para um URL (ligação em cada resultado) |
@@ -68,8 +72,9 @@ O servidor lê o endereço da Gateway de `config.properties` (ou da variável `G
 ### 5.1 Análise com LLM (Ollama)
 
 1. Instalar o Ollama e descarregar o modelo (cerca de 300 MB):
-
+       ```bash
        ollama pull gemma3:270m
+       ```
 
 2. Confirmar que está a correr: `curl http://localhost:11434` deve responder `Ollama is running`
    (no Windows arranca sozinho depois de instalado; caso contrário, `ollama serve`).
@@ -90,10 +95,11 @@ A funcionalidade usa `GET /search/code` do GitHub, que exige autenticação OAut
    - Desligar *Enable Device Flow* e *Expire user access tokens*.
 3. *Register application*; copiar o **Client ID** e gerar um **client secret** (só é mostrado uma vez).
 4. Criar na raiz do projeto um ficheiro `.env` com estas 3 linhas (sem aspas nem espaços à volta do `=`):
-
+       ```dotenv
        GITHUB_CLIENT_ID=<o seu Client ID>
        GITHUB_CLIENT_SECRET=<o seu client secret>
        SESSION_SECRET=<qualquer frase longa>
+       ```
 
    - `GITHUB_CLIENT_ID` identifica a aplicação perante o GitHub (não é segredo).
    - `GITHUB_CLIENT_SECRET` prova ao GitHub que o pedido vem da aplicação; **nunca** deve ir para o Git.
@@ -112,14 +118,16 @@ variáveis em falta.
 ### 5.3 Variáveis opcionais (no `.env`)
 
 | Variável | Para que serve | Por omissão |
-|---|---|---|
+| --- | --- | --- |
 | `GOOGOL_GATEWAY` | Endereço da Gateway (host:porta) | o do `config.properties` |
 | `GITHUB_REDIRECT_URI` | Callback do OAuth, se o servidor não estiver em `localhost:8080` | `http://localhost:8080/auth/callback` |
 | `OLLAMA_MODEL`, `OLLAMA_URL` | Outro modelo ou endereço do Ollama | `gemma3:270m`, `http://localhost:11434` |
 
 ## 6. Testes
 
-    python -m pytest -q                              (ou: python -m unittest discover -s tests -t .)
+```bash
+python -m pytest -q (ou: python -m unittest discover -s tests -t .)
+```
 
 81 testes automáticos, sem rede, sem Gateway e sem Ollama (usam Gateway, GitHub e LLM simulados):
 lógica da Meta 1 (armazenamento do Barrel, multicast fiável, fila de URLs, parser), ponte para a Gateway,
@@ -131,31 +139,39 @@ Os testes manuais estão descritos em `RELATORIO.md`.
 Em ambas: instalação (secção 2). Descobrir o IPv4 de cada uma (`ipconfig`) e editar o
 `config.properties` (exemplo: máquina A `192.168.1.10`, máquina B `192.168.1.20`):
 
-    gateway_host = 192.168.1.10
-    barrels = 192.168.1.10:8184,192.168.1.20:8185
+  ```properties
+  gateway_host = 192.168.1.10
+  barrels = 192.168.1.10:8184,192.168.1.20:8185
+  ```
 
 Máquina A (Gateway):
 
-    python gateway.py
-    python barrel.py --port 8184 --name barrel1 --host 192.168.1.10
-    python -m googol.downloader --id d1 --seed https://pt.wikipedia.org/wiki/Coimbra
-    python -m web.main
+  ```bash
+  python gateway.py
+  python barrel.py --port 8184 --name barrel1 --host 192.168.1.10
+  python -m googol.downloader --id d1 --seed https://pt.wikipedia.org/wiki/Coimbra
+  python -m web.main
+  ```
 
 Máquina B:
 
-    python barrel.py --port 8185 --name barrel2 --host 192.168.1.20 --peer 192.168.1.10:8184
-    python -m googol.downloader --id d2
-    python client.py
+  ```bash
+  python barrel.py --port 8185 --name barrel2 --host 192.168.1.20 --peer 192.168.1.10:8184
+  python -m googol.downloader --id d2
+  python client.py
+  ```
 
 Verificar a comunicação (na máquina B): `Test-NetConnection 192.168.1.10 -Port 8183`. Se falhar, abrir
 as portas na Firewall do Windows (PowerShell como administrador, em cada máquina):
 
-    New-NetFirewallRule -DisplayName "Googol" -Direction Inbound -Protocol TCP -LocalPort 8080,8183-8185 -Action Allow
+```powershell
+New-NetFirewallRule -DisplayName "Googol" -Direction Inbound -Protocol TCP -LocalPort 8080,8183-8185 -Action Allow
+```
 
 ## 8. Problemas frequentes
 
 | Sintoma | Causa e solução |
-|---|---|
+| --- | --- |
 | Página "Serviço indisponível" | A Gateway ou todos os Barrels estão parados. Arrancá-los (secção 3) |
 | Pesquisa sem resultados | O Downloader ainda não indexou nada, ou a semente foi recusada (403). Esperar ou usar outro URL |
 | "Defina GITHUB_CLIENT_ID e GITHUB_CLIENT_SECRET" | O `.env` não está na raiz do projeto, ou o servidor não foi reiniciado depois de o criar |
@@ -166,7 +182,7 @@ as portas na Firewall do Windows (PowerShell como administrador, em cada máquin
 
 ## 9. Estrutura do projeto
 
-    gateway.py  barrel.py  client.py  gen_proto.py  config.properties  requirements.txt
+gateway.py  barrel.py  client.py  gen_proto.py  config.properties  requirements.txt
     googol/                 googol.proto (contrato gRPC), downloader.py, parser.py, multicast.py,
                             barrel_store.py, url_queue.py, config.py, googol_pb2*.py (gerados)
     web/
