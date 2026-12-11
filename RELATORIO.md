@@ -2,14 +2,14 @@
 
 Dinis Maia - 2024237534 ; João Leitão - 2016227984
 
-A Meta 2 acrescenta ao sistema da Meta 1 (Gateway, Barrels, Downloaders, cliente de consola, tudo por gRPC; ver `RELATORIO_META1.md`) um servidor Web FastAPI que é **mais um cliente da Gateway**, estatísticas em tempo real por WebSocket e duas integrações REST (GitHub com OAuth 2.0, e um LLM). Alterações à Meta 1: `searchWords` passou a preencher `has_more`; `putNew` coloca o URL do utilizador à frente da fila; o parser aceita `text/plain`.
+A Meta 2 acrescenta ao sistema da Meta 1 (Gateway, Barrels, Downloaders, cliente de consola, tudo por gRPC) um servidor Web FastAPI que é **mais um cliente da Gateway**, estatísticas em tempo real por WebSocket e duas integrações REST (GitHub com OAuth 2.0, e um LLM). Alterações à Meta 1: `searchWords` passou a preencher `has_more`; `putNew` coloca o URL do utilizador à frente da fila; o parser aceita `text/plain`.
 
 ## 1. Arquitetura de software
 
 **MVC.**
 
 | Camada | Ficheiros | Função |
-|---|---|---|
+| --- | --- | --- |
 | Model | `web/models.py` | `SearchResult`, `SearchPage`, `GithubFile` (com `raw_url`). Independentes de gRPC e de HTML |
 | View | `web/templates/*.html` (Jinja2), `web/static/` | `index`, `results`, `backlinks`, `stats`, `error`; CSS; `results.js` (AJAX) e `stats.js` (WebSocket). O texto externo entra sempre por `textContent` ou é escapado pelo Jinja2 |
 | Controller | `routes_pages.py`, `routes_auth.py`, `routes_api.py`, `routes_stats.py` | Recebem o pedido, chamam um *service* e devolvem uma vista ou JSON |
@@ -20,7 +20,7 @@ Rotas: `GET /`, `POST /index`, `GET /search`, `GET /backlinks`, `GET /stats`, We
 **Processos, threads e sockets.**
 
 | Processo | Threads | Sockets |
-|---|---|---|
+| --- | --- | --- |
 | Servidor Web (`python -m web.main`) | *event loop* do uvicorn (WebSockets); *pool* do FastAPI para os controladores `def`; thread `StatsListener` | HTTP e WebSocket `:8080`; canal gRPC para a Gateway; HTTPS para `github.com`/`api.github.com`; HTTP para o Ollama `:11434` |
 | Gateway | *pool* gRPC (10) | `:8183` |
 | Barrel | *pool* gRPC (10) + thread de registo na Gateway | `:8184`, `:8185` |
@@ -60,7 +60,7 @@ Com o *token*, `POST /api/github/index` chama `GET /search/code` (5 resultados, 
 **Automáticos** (`python -m pytest`; 81, sem rede, Gateway nem Ollama, com simulações):
 
 | Ficheiro | Nº | Cobre |
-|---|---|---|
+| --- | --- | --- |
 | `test_barrel_store`, `test_multicast` | 15 | Meta 1: índice, idempotência, *outbox*, multicast fiável |
 | `test_url_queue` | 7 | Fila de URLs: ordem, prioridade do URL do utilizador, *lease*, persistência |
 | `test_parser` | 6 | HTML e `text/plain`, corte de ficheiros grandes |
@@ -73,7 +73,7 @@ Com o *token*, `POST /api/github/index` chama `GET /search/code` (5 resultados, 
 **Manuais:**
 
 | Teste | Resultado |
-|---|---|
+| --- | --- |
 | Pesquisar termos indexados: 10 resultados por página, "Seguinte"/"Anterior" | **[PREENCHER]** |
 | "Ver páginas que ligam aqui" devolve os backlinks | **[PREENCHER]** |
 | Indexar um URL na página inicial; `ftp://x` é rejeitado | **[PREENCHER]** |
@@ -88,7 +88,7 @@ Com o *token*, `POST /api/github/index` chama `GET /search/code` (5 resultados, 
 ## 6. Distribuição de tarefas
 
 | Elemento | Meta 2 |
-|---|---|
+| --- | --- |
 | João Leitão | OAuth 2.0 e integração GitHub (`github.py`, `routes_auth.py`, `routes_api.py`), análise com LLM (`llm.py`), `results.js`, `env.py`, parser `text/plain`, testes respetivos |
 | Dinis Maia | Servidor Web base (`main.py`, `models.py`, `routes_pages.py`, `services/gateway.py`, vistas e CSS), estatísticas em tempo real (`stats_hub.py`, `routes_stats.py`, `stats.*`), `has_more` na Gateway, testes respetivos |
 
