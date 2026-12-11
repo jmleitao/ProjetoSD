@@ -72,15 +72,15 @@ O servidor lê o endereço da Gateway de `config.properties` (ou da variável `G
 ### 5.1 Análise com LLM (Ollama)
 
 1. Instalar o Ollama e descarregar o modelo (cerca de 300 MB):
-       ```bash
-       ollama pull gemma3:270m
+       ```
+ollama pull gemma3:270m
        ```
 
 2. Confirmar que está a correr: `curl http://localhost:11434` deve responder `Ollama is running`
    (no Windows arranca sozinho depois de instalado; caso contrário, `ollama serve`).
 
 O Ollama tem de estar instalado no computador onde corre o servidor Web. Sem ele, a caixa "Análise"
-mostra um aviso e o resto da aplicação funciona.
+mostra um aviso.
 
 ### 5.2 Indexar ficheiros do GitHub (OAuth 2.0) — opcional
 
@@ -95,16 +95,12 @@ A funcionalidade usa `GET /search/code` do GitHub, que exige autenticação OAut
    - Desligar *Enable Device Flow* e *Expire user access tokens*.
 3. *Register application*; copiar o **Client ID** e gerar um **client secret** (só é mostrado uma vez).
 4. Criar na raiz do projeto um ficheiro `.env` com estas 3 linhas (sem aspas nem espaços à volta do `=`):
-       ```dotenv
-       GITHUB_CLIENT_ID=<o seu Client ID>
-       GITHUB_CLIENT_SECRET=<o seu client secret>
-       SESSION_SECRET=<qualquer frase longa>
-       ```
 
-   - `GITHUB_CLIENT_ID` identifica a aplicação perante o GitHub (não é segredo).
-   - `GITHUB_CLIENT_SECRET` prova ao GitHub que o pedido vem da aplicação; **nunca** deve ir para o Git.
-   - `SESSION_SECRET` assina o cookie de sessão onde fica o login; sem ele, o login perde-se sempre que o
-     servidor reinicia.
+    - `GITHUB_CLIENT_ID` = `o seu Client ID` (identifica a aplicação perante o GitHub (não é segredo))
+    - `GITHUB_CLIENT_SECRET` = `o seu client secret` (prova ao GitHub que o pedido vem da aplicação)
+    - `SESSION_SECRET` = `qualquer frase longa` (assina o cookie de sessão onde fica o login; sem ele, o login perde-se sempre que o
+     servidor reinicia.)
+
 5. Reiniciar o servidor Web (`python -m web.main`).
 
 Utilização: pesquisar, clicar em **Entrar com GitHub**, autorizar a aplicação e, na página de
@@ -114,14 +110,6 @@ poucos segundos e passam a aparecer nas pesquisas.
 
 Sem o `.env`, a aplicação funciona normalmente; apenas o login do GitHub mostra um aviso com as
 variáveis em falta.
-
-### 5.3 Variáveis opcionais (no `.env`)
-
-| Variável | Para que serve | Por omissão |
-| --- | --- | --- |
-| `GOOGOL_GATEWAY` | Endereço da Gateway (host:porta) | o do `config.properties` |
-| `GITHUB_REDIRECT_URI` | Callback do OAuth, se o servidor não estiver em `localhost:8080` | `http://localhost:8080/auth/callback` |
-| `OLLAMA_MODEL`, `OLLAMA_URL` | Outro modelo ou endereço do Ollama | `gemma3:270m`, `http://localhost:11434` |
 
 ## 6. Testes
 
@@ -182,17 +170,20 @@ New-NetFirewallRule -DisplayName "Googol" -Direction Inbound -Protocol TCP -Loca
 
 ## 9. Estrutura do projeto
 
+```text
 gateway.py  barrel.py  client.py  gen_proto.py  config.properties  requirements.txt
-    googol/                 googol.proto (contrato gRPC), downloader.py, parser.py, multicast.py,
-                            barrel_store.py, url_queue.py, config.py, googol_pb2*.py (gerados)
-    web/
-      main.py               aplicação FastAPI, sessão, tratamento de erros
-      models.py             modelos (M)
-      routes_pages.py       controladores das páginas: /, /index, /search, /backlinks
-      routes_auth.py        login OAuth 2.0 do GitHub: /auth/login, /auth/callback, /auth/logout
-      routes_api.py         endpoints AJAX: /api/github/index, /api/analysis
-      routes_stats.py       /stats e WebSocket /ws/stats
-      services/             gateway.py (gRPC), stats_hub.py (stream→WebSocket), github.py, llm.py
-      templates/, static/   vistas (V): HTML (Jinja2), CSS e JavaScript
-      env.py, templating.py leitura do .env; motor de templates
-    tests/                  testes automáticos
+googol/                 googol.proto (contrato gRPC), downloader.py, parser.py, multicast.py,
+                        barrel_store.py, url_queue.py, config.py, googol_pb2*.py (gerados)
+web/
+  main.py               aplicação FastAPI, sessão, tratamento de erros
+  models.py             modelos (M)
+  routes_pages.py       controladores das páginas: /, /index, /search, /backlinks
+  routes_auth.py        login OAuth 2.0 do GitHub: /auth/login, /auth/callback, /auth/logout
+  routes_api.py         endpoints AJAX: /api/github/index, /api/analysis
+  routes_stats.py       /stats e WebSocket /ws/stats
+  services/             gateway.py (gRPC), stats_hub.py (stream→WebSocket), github.py, llm.py
+  templates/, static/   vistas (V): HTML (Jinja2), CSS e JavaScript
+  env.py, templating.py leitura do .env; motor de templates
+  
+tests/                  testes automáticos
+```
