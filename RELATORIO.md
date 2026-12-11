@@ -1,72 +1,95 @@
-# Relatório Meta 1
+# Relatório Meta 2 — Googol (interface Web)
 
 Dinis Maia - 2024237534 ; João Leitão - 2016227984
 
-## 1. Arquitetura do software
+A Meta 2 acrescenta ao sistema da Meta 1 (Gateway, Barrels, Downloaders, cliente de consola, tudo por gRPC; ver `RELATORIO_META1.md`) um servidor Web FastAPI que é **mais um cliente da Gateway**, estatísticas em tempo real por WebSocket e duas integrações REST (GitHub com OAuth 2.0, e um LLM). Alterações à Meta 1: `searchWords` passou a preencher `has_more`; `putNew` coloca o URL do utilizador à frente da fila; o parser aceita `text/plain`.
 
-O Googol é composto por quatro programas que comunicam por gRPC. Os serviços Gateway e Barrel estão definidos em `googol/googol.proto`. O funcionamento geral é o seguinte:
+## 1. Arquitetura de software
 
-- O Client só comunica com a Gateway: envia URLs para indexar, pesquisas e subscreve estatísticas;
-- A Gateway guarda a fila de URLs. Os Downloaders pedem-lhe URLs (`takeNext`), devolvem os links encontrados (`putMany`) e confirmam quando terminam (`done`);
-- Cada Downloader analisa a página e envia o resultado a todos os Barrels (`addToIndex`), através de um protocolo de multicast fiável;
-- Os Barrels são réplicas que se registam na Gateway (`registerBarrel`);
-- Quando o Client faz uma pesquisa, a Gateway escolhe um Barrel ativo e reencaminha-lhe o pedido. Caso esse Barrel falhe, tenta outro.
+**MVC.**
 
-| Programa | Ficheiros | Função |
+| Camada | Ficheiros | Função |
+|---|---|---|
+| Model | `web/models.py` | `SearchResult`, `SearchPage`, `GithubFile` (com `raw_url`). Independentes de gRPC e de HTML |
+| View | `web/templates/*.html` (Jinja2), `web/static/` | `index`, `results`, `backlinks`, `stats`, `error`; CSS; `results.js` (AJAX) e `stats.js` (WebSocket). O texto externo entra sempre por `textContent` ou é escapado pelo Jinja2 |
+| Controller | `routes_pages.py`, `routes_auth.py`, `routes_api.py`, `routes_stats.py` | Recebem o pedido, chamam um *service* e devolvem uma vista ou JSON |
+| Services | `services/gateway.py`, `stats_hub.py`, `github.py`, `llm.py` | Falam com o exterior (Gateway, GitHub, Ollama). Os controladores não conhecem gRPC nem HTTP externo |
 
-| Gateway | `gateway.py`, `url_queue.py` | Comunica com os Barrels e guarda a fila de URLs, as contagens de pesquisas e a lista de Barrels; não guarda o índice |
-| Barrel | `barrel.py`, `barrel_store.py` | Armazena o índice (palavras e páginas que as contêm), persistido em SQLite |
-| Downloader | `downloader.py`, `parser.py`, `multicast.py` | Obtém e analisa as páginas web (requests e BeautifulSoup) e envia-as aos Barrels |
-| Client | `client.py` | Interface para o utilizador |
+Rotas: `GET /`, `POST /index`, `GET /search`, `GET /backlinks`, `GET /stats`, WebSocket `/ws/stats`, `GET /auth/login|callback|logout`, `POST /api/github/index`, `POST /api/analysis`. Os serviços são injetados com `Depends`, o que permite testar com Gateway, GitHub e LLM simulados.
 
-`url_queue.py` implementa a fila usada na Gateway, `barrel_store.py` o armazenamento do Barrel e `multicast.py` o multicast fiável. Toda a configuração (IPs, portas, retries, endereços dos Barrels) está em `config.properties`.
+**Processos, threads e sockets.**
 
-**Estrutura do índice** (`barrel_store.py`): `words(word, url)` é o índice invertido; `pages(url, title, citation)` guarda a informação de cada página; `links(src, dst)` guarda as ligações, e os backlinks de uma página são as origens que apontam para ela (critério de ordenação dos resultados); `messages(msg_id, payload)` guarda as mensagens já aplicadas. O tamanho do índice descrito nas estatísticas é o número de palavras distintas.
+| Processo | Threads | Sockets |
+|---|---|---|
+| Servidor Web (`python -m web.main`) | *event loop* do uvicorn (WebSockets); *pool* do FastAPI para os controladores `def`; thread `StatsListener` | HTTP e WebSocket `:8080`; canal gRPC para a Gateway; HTTPS para `github.com`/`api.github.com`; HTTP para o Ollama `:11434` |
+| Gateway | *pool* gRPC (10) | `:8183` |
+| Barrel | *pool* gRPC (10) + thread de registo na Gateway | `:8184`, `:8185` |
+| Downloader | ciclo principal + uma thread de envio por Barrel (multicast) | gRPC para a Gateway e os Barrels |
 
-## 2. Replicação do índice (reliable multicast)
+**Organização:** `googol/` (Meta 1), `web/` (Meta 2), `tests/`. Configuração: `config.properties` (Meta 1) e `.env` (credenciais), lido por `web/env.py`.
 
-Multicast fiável iniciado pelo emissor (o Downloader), com ACK positivo, retransmissão e recetores idempotentes:
+## 2. Integração do FastAPI com a Gateway (gRPC)
 
-1. Cada mensagem recebe um `msg_id` único (`<downloader>:<seq>`) e é gravada num log em disco (*outbox*, com `fsync`) antes de ser enviada.
-2. Existe uma thread por Barrel. Cada uma invoca `addToIndex` até obter ACK, com *backoff* exponencial (0,5 s até 10 s) e *timeout* de 5 s por chamada. Um Barrel avariado não atrasa o outro.
-3. O ACK é o regresso da chamada sem erro e fica registado no log. Se o Downloader reiniciar com o mesmo `--id`, retoma só o que falta e continua a numeração.
-4. O Barrel só responde depois de gravar a mensagem numa transação SQLite (`synchronous=FULL`) e ignora `msg_id` já aplicados. Retransmitir é, por isso, seguro: entrega *pelo menos uma vez* mais deduplicação.
+O servidor Web usa o mesmo `googol.proto` do cliente de consola, por isso vê exatamente a mesma informação. `GatewayService` envolve o *stub* gRPC e converte as mensagens protobuf nos modelos; o canal é criado uma só vez (`lru_cache`) e partilhado, e o gRPC reconecta-se sozinho. Cada chamada tem *timeout* de 10 s. Os controladores são funções `def` porque o gRPC bloqueia: o FastAPI corre-as numa *pool* de threads, sem bloquear o *event loop*. Qualquer `grpc.RpcError` torna-se `GatewayUnavailable`, tratado num único *exception handler* que mostra a página de erro (HTTP 503). A Gateway devolve agora `has_more`, que a vista usa para o botão "Seguinte". As pesquisas são pedidas de 10 em 10, por ordem de ligações recebidas.
 
-Não é necessária ordenação total: acrescentar a conjuntos é comutativo e idempotente (o título e a citação seguem a última escrita).
+## 3. WebSockets e estatísticas em tempo real
 
-**Recuperação.** Um Barrel iniciado com `--peer` pede `getSnapshot` ao par (streaming das mensagens aplicadas) e reaplica-as; o resto chega pelas retransmissões do Downloader.
+A Gateway já oferecia `getStats` em *streaming* (só envia quando algo muda). Ligar um *stream* por browser multiplicaria as ligações à Gateway, por isso o `StatsHub` mantém **um só** *stream* numa thread (`StatsListener`, arrancada com o primeiro browser) e faz *broadcast* a todos os WebSockets do `/ws/stats`:
 
-**Fila de URLs.** Cada URL é entregue a um só Downloader e tem um *lease* de 60 s: se não for confirmado com `done`, volta à fila, por isso a falha de um Downloader não perde indexações.
+- a thread entrega as mensagens ao *event loop* com `asyncio.run_coroutine_threadsafe`;
+- o hub guarda a última mensagem e envia-a a quem se liga, para a página nunca ficar vazia;
+- só publica quando o conteúdo muda, sem *polling* nem *meta-refresh*;
+- se a Gateway cair, os browsers recebem `{"online": false}` e o hub tenta de novo de 2 em 2 s; o `stats.js` reabre a ligação ao fim de 5 s se o WebSocket cair.
 
-## 3. Componente RPC e failover
+A página mostra as 10 pesquisas mais comuns, os Barrels ativos, o tamanho do índice e o tempo médio de resposta por Barrel (décimas de segundo). Não mostramos Downloaders ativos: a Gateway não os regista.
 
-**Gateway:** `putNew`, `putMany`, `takeNext`, `done` (fila de URLs); `searchWords`, `getBacklinks`; `getStats` (streaming); `registerBarrel`, `updateIndexSize`.
-**Barrel:** `addToIndex`, `searchWords`, `getBacklinks`, `getSnapshot` (streaming).
+## 4. Integração com serviços REST
 
-A Gateway cria um stub para o endereço que cada Barrel comunica em `registerBarrel`. Cada pesquisa percorre os Barrels em *round-robin*: se um responde com `RpcError`, é removido e o pedido repete-se no seguinte; sem Barrels, devolve `UNAVAILABLE`. Pagina os resultados de 10 em 10 e conta as pesquisas. Não usámos *callbacks* tipo RMI: as estatísticas (10 pesquisas mais comuns, Barrels ativos com o tamanho do índice, tempo médio por Barrel em décimas de segundo) seguem em *streaming* servidor→cliente, só quando mudam.
+**GitHub e OAuth 2.0** (`services/github.py`, `routes_auth.py`, `routes_api.py`). Fluxo *authorization code* escrito com pedidos HTTP diretos (`httpx`), sem bibliotecas de OAuth:
 
-**Failover.**
-- *Barrel:* regista-se de 5 em 5 s (a Gateway ignora repetições), por isso volta sozinho se tiver sido removido.
-- *Downloader:* o URL não confirmado volta à fila ao fim de 60 s; falhas da Gateway levam a novas tentativas.
-- *Gateway:* o estado (fila, Barrels, contagens) é guardado em `gateway_state.json` e recuperado no arranque.
-- *Client:* repete cada chamada (`retries`, `retry_delay`) e reabre o *stream* de estatísticas.
+1. `/auth/login` gera um `state` aleatório de uso único, guarda-o na sessão e redireciona para `github.com/login/oauth/authorize`;
+2. `/auth/callback` valida o `state` (proteção contra CSRF), troca o `code` por um *token* em `POST /login/oauth/access_token` (com o `client_secret`, que nunca sai do servidor) e obtém o utilizador em `GET /user`;
+3. o *token* fica num cookie de sessão assinado (`SESSION_SECRET`), nunca no HTML; o parâmetro `next` só aceita caminhos locais (sem *open redirect*).
 
-## 4. Distribuição de tarefas
+Com o *token*, `POST /api/github/index` chama `GET /search/code` (5 resultados, cabeçalho `Authorization: Bearer`) e envia à fila da Gateway, com prioridade, o URL **raw** de cada ficheiro (`raw.githubusercontent.com`). Usámos o raw, como o docente aconselhou, porque devolve só o texto do ficheiro; para isso o Downloader passou a aceitar `text/plain` (título = nome do ficheiro; sem ligações). Um 401 limpa a sessão e pede novo login; limites de pedidos e erros de rede dão mensagens próprias. As credenciais vêm de variáveis de ambiente e não vão no ZIP (ver `README.md`); sem elas só o login do GitHub avisa.
 
-| Elemento | Responsabilidades |
-
-| João Leitão | Downloaders, parser, multicast fiável, Barrel e armazenamento, fila de URLs |
-| Dinis Maia | Gateway, Client, estatísticas, failover da Gateway, `config.properties`, base do `googol.proto` |
+**Análise com LLM** (`services/llm.py`). Escolhemos o **Ollama** (modelo `gemma3:270m`), por ser local e gratuito, via `POST /api/generate`; o fornecedor está isolado em `services/llm.py`, por isso trocar para outro serviço REST (por exemplo a OpenAI) só implica alterar essa classe. A página de resultados pede `POST /api/analysis` por **AJAX** depois de carregar, porque o modelo pode demorar. O servidor volta a pedir os resultados à Gateway (não confia em citações vindas do browser) e envia ao modelo até 10 citações de 300 caracteres. As citações vêm de páginas externas e são tratadas como dados não confiáveis: vão delimitadas no *prompt* e a resposta só é inserida com `textContent`. Há uma cache de 50 análises e mensagens claras para Ollama desligado ou modelo por instalar.
 
 ## 5. Testes
 
+**Automáticos** (`python -m pytest`; 81, sem rede, Gateway nem Ollama, com simulações):
+
+| Ficheiro | Nº | Cobre |
+|---|---|---|
+| `test_barrel_store`, `test_multicast` | 15 | Meta 1: índice, idempotência, *outbox*, multicast fiável |
+| `test_url_queue` | 7 | Fila de URLs: ordem, prioridade do URL do utilizador, *lease*, persistência |
+| `test_parser` | 6 | HTML e `text/plain`, corte de ficheiros grandes |
+| `test_gateway_service` | 5 | Conversão protobuf→modelos, erros gRPC, `has_more` |
+| `test_web_pages` | 12 | Páginas, validação de URL, paginação, escape de HTML, erro 503, `.env` |
+| `test_web_stats` | 6 | WebSocket, só envia quando muda, Gateway em baixo |
+| `test_github` | 20 | URL de autorização, troca do `code`, `state`, `raw_url`, erros, *open redirect* |
+| `test_llm` | 10 | Pedido ao Ollama, erros (desligado, modelo em falta), cache, rota |
+
+**Manuais:**
+
 | Teste | Resultado |
+|---|---|
+| Pesquisar termos indexados: 10 resultados por página, "Seguinte"/"Anterior" | **[PREENCHER]** |
+| "Ver páginas que ligam aqui" devolve os backlinks | **[PREENCHER]** |
+| Indexar um URL na página inicial; `ftp://x` é rejeitado | **[PREENCHER]** |
+| `/stats` atualiza sozinha quando se faz uma pesquisa | Pass |
+| Gateway parada com `/stats` aberta: aviso "indisponível"; recupera quando volta | Pass |
+| Barrel morto durante a indexação, relançado com `--peer`: fica igual ao outro (80/80 páginas) | Pass |
+| Todos os Barrels parados: página de erro 503 | **[PREENCHER]** |
+| Login do GitHub (autorizar e voltar com o nome no topo); logout | **[PREENCHER]** |
+| "Indexar 5 ficheiros do GitHub": cinco URLs raw na fila; uma palavra de um deles já aparece na pesquisa | **[PREENCHER]** |
+| Caixa "Análise" mostra o texto do Ollama; com o Ollama desligado mostra aviso e a página não parte | **[PREENCHER]** |
 
-| Indexar URL introduzido no client | Pass |
-| Consultar páginas com ligação para um URL | Pass |
-| Estatísticas atualizam no client | Pass |
-| Dois downloaders visitam URL's diferentes | Pass |
-| Ao fechar um Barrel, a pesquisa continua no outro | Pass |
-| Durante indexação Barrel está em baixo, ao voltar iguala ao outro | Pass |
-| Ao reiniciar Gateway recupera estado e Client continua a funcionar | Pass |
+## 6. Distribuição de tarefas
 
+| Elemento | Meta 2 |
+|---|---|
+| João Leitão | OAuth 2.0 e integração GitHub (`github.py`, `routes_auth.py`, `routes_api.py`), análise com LLM (`llm.py`), `results.js`, `env.py`, parser `text/plain`, testes respetivos |
+| Dinis Maia | Servidor Web base (`main.py`, `models.py`, `routes_pages.py`, `services/gateway.py`, vistas e CSS), estatísticas em tempo real (`stats_hub.py`, `routes_stats.py`, `stats.*`), `has_more` na Gateway, testes respetivos |
+
+A Meta 1 mantém a distribuição descrita em `RELATORIO_META1.md`.
