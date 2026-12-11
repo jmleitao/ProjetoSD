@@ -8,7 +8,7 @@ Dinis Maia · João Leitão
   real por WebSocket, indexação de ficheiros do GitHub (OAuth 2.0 + REST) e análise dos resultados
   com um LLM (Ollama, por REST).
 
-O relatório está em `RELATORIO.md` (Meta 2) e `RELATORIO_META1.md` (Meta 1).
+O relatório está em `RELATORIO.md`.
 
 ```text
  Browser ──HTTP/WebSocket──▶ Servidor Web (FastAPI, :8080) ──gRPC──▶ Gateway (:8183) ──gRPC──▶ Barrels (:8184, :8185)
