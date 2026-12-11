@@ -1,4 +1,4 @@
-"""Analise com LLM: Ollama/OpenAI simulados com httpx.MockTransport (sem rede, sem modelo)."""
+"""Analise com LLM: Ollama simulado com httpx.MockTransport (sem rede, sem modelo)."""
 import json
 import unittest
 
@@ -17,9 +17,9 @@ RESULTS = [SearchResult("Coimbra", "http://uc.pt", "A Universidade de Coimbra fo
            SearchResult("", "http://x.pt/a", "x" * 1000, 1)]
 
 
-def make(provider="ollama", handler=None, **kw):
+def make(handler=None, **kw):
     http = httpx.Client(transport=httpx.MockTransport(handler or (lambda r: httpx.Response(500))))
-    return LlmClient(provider=provider, http=http, **kw)
+    return LlmClient(http=http, **kw)
 
 
 @unittest.skipUnless(HAVE_WEB, "fastapi/httpx nao instalados")
@@ -45,28 +45,6 @@ class LlmClientTest(unittest.TestCase):
         self.assertEqual(seen["body"]["model"], "gemma3:270m")
         self.assertFalse(seen["body"]["stream"])
         self.assertIn("Coimbra", seen["body"]["prompt"])
-
-    def test_openai_request_and_response(self):
-        seen = {}
-
-        def handler(request):
-            seen["url"], seen["auth"] = str(request.url), request.headers["authorization"]
-            seen["body"] = json.loads(request.content)
-            return httpx.Response(200, json={"choices": [{"message": {"content": "Resposta."}}]})
-
-        text = make("openai", handler, openai_key="sk-teste").analyse("uc", RESULTS)
-        self.assertEqual(text, "Resposta.")
-        self.assertEqual(seen["url"], "https://api.openai.com/v1/chat/completions")
-        self.assertEqual(seen["auth"], "Bearer sk-teste")
-        self.assertEqual(seen["body"]["messages"][0]["role"], "user")
-
-    def test_openai_needs_key(self):
-        with self.assertRaises(LlmError):
-            make("openai", lambda r: httpx.Response(200, json={})).analyse("uc", RESULTS)
-
-    def test_unknown_provider(self):
-        with self.assertRaises(LlmError):
-            LlmClient(provider="outro")
 
     def test_ollama_offline_message(self):
         def handler(request):
